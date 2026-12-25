@@ -12,6 +12,7 @@ import {
   Clock,
   ChevronRight,
   Gauge,
+  BarChart3,
 } from 'lucide-react';
 import { api, formatDate, formatTRY } from './api';
 import {
@@ -25,8 +26,9 @@ import { CustomerModal } from './components/CustomerModal';
 import { NewOrderModal } from './components/NewOrderModal';
 import { OrderDetailView } from './components/OrderDetailView';
 import { CustomerDetailView } from './components/CustomerDetailView';
+import { ReportsView } from './components/ReportsView';
 
-type Tab = 'dashboard' | 'orders' | 'customers';
+type Tab = 'dashboard' | 'orders' | 'customers' | 'reports';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('dashboard');
@@ -174,6 +176,17 @@ export default function App() {
           >
             <Users className="w-4 h-4" />
             Müşteri Kartları
+          </button>
+          <button
+            onClick={() => switchTab('reports')}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition ${
+              tab === 'reports' && !selectedOrderId && !selectedCustomerId
+                ? 'border-[#68c93e] text-[#68c93e]'
+                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <BarChart3 className="w-4 h-4" />
+            Raporlar &amp; Garanti
           </button>
         </div>
       </header>
@@ -409,6 +422,8 @@ export default function App() {
               )}
             </div>
           </div>
+        ) : tab === 'reports' ? (
+          <ReportsView orders={orders} onOpenOrder={(oid) => openOrder(oid)} />
         ) : (
           /* CUSTOMERS TAB */
           <div className="space-y-4">
