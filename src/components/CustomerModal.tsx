@@ -2,6 +2,12 @@ import { useState } from 'react';
 import { X, UserPlus, Car } from 'lucide-react';
 import { api } from '../api';
 import { FUEL_SYSTEMS, type Customer } from '../types';
+import {
+  DIESEL_BRANDS,
+  DIESEL_BRAND_MODELS,
+  DIESEL_YEARS,
+  DIESEL_ENGINES,
+} from '../dieselCatalog';
 
 interface Props {
   customer?: Customer | null;
@@ -20,10 +26,13 @@ export function CustomerModal({ customer, onClose, onSaved }: Props) {
 
   const [addVehicle, setAddVehicle] = useState(!isEdit);
   const [plate, setPlate] = useState('');
-  const [brand, setBrand] = useState('');
-  const [model, setModel] = useState('');
-  const [year, setYear] = useState('');
-  const [engineCode, setEngineCode] = useState('');
+  const [brand, setBrand] = useState(DIESEL_BRANDS[0]);
+  const [customBrand, setCustomBrand] = useState('');
+  const [model, setModel] = useState(DIESEL_BRAND_MODELS[DIESEL_BRANDS[0]][0]);
+  const [customModel, setCustomModel] = useState('');
+  const [year, setYear] = useState(DIESEL_YEARS[5]); // 2021
+  const [engineCode, setEngineCode] = useState(DIESEL_ENGINES[5]); // 2.0 EcoBlue / TDCi
+  const [customEngine, setCustomEngine] = useState('');
   const [fuelSystem, setFuelSystem] = useState(FUEL_SYSTEMS[0]);
 
   const [saving, setSaving] = useState(false);
@@ -45,6 +54,9 @@ export function CustomerModal({ customer, onClose, onSaved }: Props) {
         });
         onSaved(updated);
       } else {
+        const finalBrand = brand === 'Diğer' ? customBrand.trim() : brand;
+        const finalModel = model === 'Diğer' ? customModel.trim() : model;
+        const finalEngine = engineCode === 'Diğer' ? customEngine.trim() : engineCode;
         const created = await api.createCustomer({
           name,
           phone,
@@ -53,13 +65,13 @@ export function CustomerModal({ customer, onClose, onSaved }: Props) {
           address,
           notes,
           vehicle:
-            addVehicle && plate.trim() && brand.trim() && model.trim()
+            addVehicle && plate.trim() && finalBrand && finalModel
               ? {
                   plate,
-                  brand,
-                  model,
+                  brand: finalBrand,
+                  model: finalModel,
                   year,
-                  engine_code: engineCode,
+                  engine_code: finalEngine,
                   fuel_system: fuelSystem,
                 }
               : undefined,
@@ -206,46 +218,94 @@ export function CustomerModal({ customer, onClose, onSaved }: Props) {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Marka *</label>
-                    <input
-                      type="text"
-                      required={addVehicle}
+                    <label className="block text-xs text-slate-400 mb-1">Marka (Dizel) *</label>
+                    <select
                       value={brand}
-                      onChange={(e) => setBrand(e.target.value)}
-                      placeholder="Ford, Fiat, Renault..."
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
-                    />
+                      onChange={(e) => {
+                        const nextBrand = e.target.value;
+                        setBrand(nextBrand);
+                        const models = DIESEL_BRAND_MODELS[nextBrand] || ['Diğer'];
+                        setModel(models[0]);
+                      }}
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-[#68c93e]"
+                    >
+                      {DIESEL_BRANDS.map((b) => (
+                        <option key={b} value={b}>
+                          {b}
+                        </option>
+                      ))}
+                    </select>
+                    {brand === 'Diğer' && (
+                      <input
+                        type="text"
+                        required
+                        value={customBrand}
+                        onChange={(e) => setCustomBrand(e.target.value)}
+                        placeholder="Marka yazın..."
+                        className="mt-1.5 w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white focus:outline-none focus:border-[#68c93e]"
+                      />
+                    )}
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Model *</label>
-                    <input
-                      type="text"
-                      required={addVehicle}
+                    <label className="block text-xs text-slate-400 mb-1">Model (Dizel) *</label>
+                    <select
                       value={model}
                       onChange={(e) => setModel(e.target.value)}
-                      placeholder="Transit, Ducato..."
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
-                    />
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-[#68c93e]"
+                    >
+                      {(DIESEL_BRAND_MODELS[brand] || ['Diğer']).map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                    {model === 'Diğer' && (
+                      <input
+                        type="text"
+                        required
+                        value={customModel}
+                        onChange={(e) => setCustomModel(e.target.value)}
+                        placeholder="Model yazın..."
+                        className="mt-1.5 w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white focus:outline-none focus:border-[#68c93e]"
+                      />
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Model Yılı</label>
-                    <input
-                      type="text"
+                    <select
                       value={year}
                       onChange={(e) => setYear(e.target.value)}
-                      placeholder="2021"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
-                    />
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-[#68c93e]"
+                    >
+                      {DIESEL_YEARS.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Motor / Hacim</label>
-                    <input
-                      type="text"
+                    <label className="block text-xs text-slate-400 mb-1">Motor / Hacim (Dizel)</label>
+                    <select
                       value={engineCode}
                       onChange={(e) => setEngineCode(e.target.value)}
-                      placeholder="2.0 EcoBlue, 2.3 MultiJet"
-                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-500"
-                    />
+                      className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-[#68c93e]"
+                    >
+                      {DIESEL_ENGINES.map((eng) => (
+                        <option key={eng} value={eng}>
+                          {eng}
+                        </option>
+                      ))}
+                    </select>
+                    {engineCode === 'Diğer' && (
+                      <input
+                        type="text"
+                        value={customEngine}
+                        onChange={(e) => setCustomEngine(e.target.value)}
+                        placeholder="Motor / hacim yazın..."
+                        className="mt-1.5 w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-white focus:outline-none focus:border-[#68c93e]"
+                      />
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs text-slate-400 mb-1">Enjektör / Pompa Sistemi</label>
