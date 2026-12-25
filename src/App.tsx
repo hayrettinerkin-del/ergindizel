@@ -17,6 +17,7 @@ import {
   LogOut,
   Menu,
   X,
+  Wallet,
 } from 'lucide-react';
 import { api, formatDate, formatTRY, getAuthToken, setAuthToken } from './api';
 import {
@@ -32,10 +33,11 @@ import { NewOrderModal } from './components/NewOrderModal';
 import { OrderDetailView } from './components/OrderDetailView';
 import { CustomerDetailView } from './components/CustomerDetailView';
 import { ReportsView } from './components/ReportsView';
+import { CariView } from './components/CariView';
 import { LoginView } from './components/LoginView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 
-type Tab = 'dashboard' | 'orders' | 'customers' | 'reports';
+type Tab = 'dashboard' | 'orders' | 'customers' | 'cari' | 'reports';
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -148,6 +150,7 @@ export default function App() {
     { id: 'dashboard', label: 'Genel Bakış', icon: LayoutDashboard },
     { id: 'orders', label: 'Servis İş Emirleri', icon: Wrench, badge: dashboard?.stats.activeOrders || undefined },
     { id: 'customers', label: 'Müşteri Kartları', icon: Users, badge: dashboard?.stats.customerCount || undefined },
+    { id: 'cari', label: 'Cari Hesaplar', icon: Wallet },
     { id: 'reports', label: 'Raporlar & Garanti', icon: BarChart3 },
   ];
 
@@ -238,6 +241,7 @@ export default function App() {
                   (item.id === 'dashboard' && tab === 'dashboard' && !selectedOrderId && !selectedCustomerId) ||
                   (item.id === 'orders' && ((tab === 'orders' && !selectedCustomerId) || Boolean(selectedOrderId))) ||
                   (item.id === 'customers' && ((tab === 'customers' && !selectedOrderId) || Boolean(selectedCustomerId))) ||
+                  (item.id === 'cari' && tab === 'cari' && !selectedOrderId && !selectedCustomerId) ||
                   (item.id === 'reports' && tab === 'reports' && !selectedOrderId && !selectedCustomerId);
 
                 return (
@@ -554,6 +558,11 @@ export default function App() {
               )}
             </div>
           </div>
+        ) : tab === 'cari' ? (
+          <CariView
+            onOpenCustomer={(cid) => openCustomer(cid)}
+            onDataChanged={() => refreshAll()}
+          />
         ) : tab === 'reports' ? (
           <ReportsView orders={orders} onOpenOrder={(oid) => openOrder(oid)} />
         ) : (

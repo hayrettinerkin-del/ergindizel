@@ -107,6 +107,16 @@ db.exec(`
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at TEXT DEFAULT (datetime('now', 'localtime'))
   );
+
+  CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    service_order_id INTEGER REFERENCES service_orders(id) ON DELETE SET NULL,
+    amount REAL NOT NULL,
+    method TEXT NOT NULL DEFAULT 'Nakit',
+    note TEXT DEFAULT '',
+    payment_date TEXT DEFAULT (datetime('now', 'localtime'))
+  );
 `);
 
 export function hashPassword(password) {
@@ -209,6 +219,13 @@ function seedInitialData() {
   insertInjectorTest.run(o1, 2, '7B1E9D22', '39.5 mm³', '2.8 mm³', '54 ml/dk', 'Değişti / Revize');
   insertInjectorTest.run(o1, 3, '9C4D2A11', '41.0 mm³', '3.0 mm³', '49 ml/dk', 'Değişti / Revize');
   insertInjectorTest.run(o1, 4, '6F3A8B05', '47.9 mm³', '4.2 mm³', '19 ml/dk', 'Normal');
+
+  const insertPayment = db.prepare(`
+    INSERT INTO payments (customer_id, service_order_id, amount, method, note, payment_date)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+  insertPayment.run(c1, o1, 5000, 'Havale / EFT', 'Ön ödeme / kapora', '2026-12-20 11:15:00');
+  insertPayment.run(c2, o2, 13700, 'Nakit', 'Araç teslim tahsilatı', '2026-12-17 16:45:00');
 
   const c2 = insertCustomer.run(
     'Mehmet Kaya',

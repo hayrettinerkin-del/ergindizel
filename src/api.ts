@@ -1,10 +1,13 @@
 import { demoApi } from './localDemoApi';
 import type {
   AuthUser,
+  CariData,
   Customer,
   CustomerDetail,
   DashboardData,
   InjectorTest,
+  PaymentMethod,
+  PaymentRecord,
   ReplacedPart,
   ServiceOperation,
   ServiceOrder,
@@ -156,6 +159,21 @@ export const api = IS_STATIC_DEMO
         }),
       deleteInjectorTest: (id: number) =>
         request<{ ok: boolean }>(`/api/injector-tests/${id}`, { method: 'DELETE' }),
+
+      getCari: () => request<CariData>('/api/cari'),
+      createPayment: (data: {
+        customer_id: number;
+        service_order_id?: number | null;
+        amount: number;
+        method: PaymentMethod;
+        note?: string;
+      }) =>
+        request<PaymentRecord>('/api/payments', {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      deletePayment: (id: number) =>
+        request<{ ok: boolean }>(`/api/payments/${id}`, { method: 'DELETE' }),
     };
 
 export function formatTRY(amount: number): string {

@@ -126,6 +126,50 @@ export interface CustomerDetail extends Customer {
   orders: ServiceOrder[];
 }
 
+export type PaymentMethod = 'Nakit' | 'Kredi Kartı' | 'Havale / EFT' | 'Çek / Senet';
+
+export interface PaymentRecord {
+  id: number;
+  customer_id: number;
+  service_order_id: number | null;
+  amount: number;
+  method: PaymentMethod;
+  note: string;
+  payment_date: string;
+  customer_name?: string;
+  order_no?: string | null;
+}
+
+export interface CariAccount {
+  id: number;
+  name: string;
+  phone: string;
+  address: string;
+  orderCount: number;
+  totalDebt: number;
+  totalPaid: number;
+  balance: number;
+  lastPaymentDate: string | null;
+  openOrders: Array<{
+    id: number;
+    order_no: string;
+    grandTotal: number;
+    paid_amount: number;
+    remaining: number;
+  }>;
+}
+
+export interface CariData {
+  summary: {
+    totalReceivable: number;
+    totalCollected: number;
+    totalBalance: number;
+    debtorCount: number;
+  };
+  accounts: CariAccount[];
+  recentPayments: PaymentRecord[];
+}
+
 export interface DashboardData {
   stats: {
     customerCount: number;

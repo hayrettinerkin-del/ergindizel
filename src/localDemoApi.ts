@@ -1,10 +1,14 @@
 import type {
   AuthUser,
+  CariAccount,
+  CariData,
   Customer,
   CustomerDetail,
   DashboardData,
   InjectorTest,
   OrderStatus,
+  PaymentMethod,
+  PaymentRecord,
   PaymentStatus,
   ReplacedPart,
   ServiceOperation,
@@ -12,7 +16,7 @@ import type {
   Vehicle,
 } from './types';
 
-const STORAGE_KEY = 'ergin_dizel_demo_db_v2';
+const STORAGE_KEY = 'ergin_dizel_demo_db_v3';
 const AUTH_PASS_KEY = 'ergin_dizel_demo_pass_v1';
 
 interface DemoStore {
@@ -22,12 +26,14 @@ interface DemoStore {
   nextOpId: number;
   nextPartId: number;
   nextInjectorId: number;
+  nextPaymentId: number;
   customers: Customer[];
   vehicles: Vehicle[];
   orders: Omit<ServiceOrder, 'operations' | 'parts' | 'injectorTests' | 'laborTotal' | 'partsTotal' | 'subtotal' | 'vatAmount' | 'grandTotal'>[];
   operations: ServiceOperation[];
   parts: ReplacedPart[];
   injectorTests: InjectorTest[];
+  payments: PaymentRecord[];
 }
 
 function getInitialStore(): DemoStore {
@@ -38,6 +44,7 @@ function getInitialStore(): DemoStore {
     nextOpId: 6,
     nextPartId: 6,
     nextInjectorId: 5,
+    nextPaymentId: 3,
     customers: [
       {
         id: 1,
@@ -186,6 +193,10 @@ function getInitialStore(): DemoStore {
       { id: 2, service_order_id: 1, cylinder_no: 2, ima_code: '7B1E9D22', full_load: '39.5 mm³', idle_value: '2.8 mm³', return_flow: '54 ml/dk', result: 'Değişti / Revize' },
       { id: 3, service_order_id: 1, cylinder_no: 3, ima_code: '9C4D2A11', full_load: '41.0 mm³', idle_value: '3.0 mm³', return_flow: '49 ml/dk', result: 'Değişti / Revize' },
       { id: 4, service_order_id: 1, cylinder_no: 4, ima_code: '6F3A8B05', full_load: '47.9 mm³', idle_value: '4.2 mm³', return_flow: '19 ml/dk', result: 'Normal' },
+    ],
+    payments: [
+      { id: 1, customer_id: 1, service_order_id: 1, amount: 5000, method: 'Havale / EFT', note: 'Ön ödeme / kapora', payment_date: '2026-12-20 11:15:00' },
+      { id: 2, customer_id: 2, service_order_id: 2, amount: 13700, method: 'Nakit', note: 'Araç teslim tahsilatı', payment_date: '2026-12-17 16:45:00' },
     ],
   };
 }
@@ -611,6 +622,132 @@ export const demoApi = {
   async deleteInjectorTest(id: number) {
     const store = loadStore();
     store.injectorTests = (store.injectorTests || []).filter((t) => t.id !== id);
+    saveStore(store);
+    return { ok: true };
+  },
+
+  async getCari(): Promise<CariData> {
+    const store = loadStore();
+    const payments = [...(store.payments || [])]
+      .map((p) => {
+        const c = store.customers.find((x) => x.id === p.customer_id);
+        const o = p.service_order_id ? store.orders.find((x) => x.id === p.service_order_id) : null;
+        return { ...p, customer_name: c?.name, order_no: o?.order_no || null };
+      })
+      .sort((a, b) => b.payment_date.localeCompare(a.payment_date));
+
+    let totalReceivable = 0;
+    let totalCollected = 0;
+
+    const accounts: CariAccount[] = [...store.customers]
+      .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+      .map((c) => {
+        const custOrders = store.orders.filter((o) => o.customer_id === c.id).map((o) => hydrateOrder(store, o));
+        const custPayments = payments.filter((p) => p.customer_id === c.id);
+
+        let totalDebt = 0;
+        let orderPaidSum = 0;
+        const openOrders: CariAccount['openOrders'] = [];
+
+        for (const o of custOrders) {
+          totalDebt += o.grandTotal;
+          orderPaidSum += Number(o.paid_amount || 0);
+          const remaining = Math.max(0, o.grandTotal - Number(o.paid_amount || 0));
+          if (remaining > 0) {
+            openOrders.push({
+              id: o.id,
+              order_no: o.order_no,
+              grandTotal: o.grandTotal,
+              paid_amount: Number(o.paid_amount || 0),
+              remaining,
+            });
+          }
+        }
+
+        const unlinkedPaid = custPayments
+          .filter((p) => !p.service_order_id)
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+        const totalPaid = orderPaidSum + unlinkedPaid;
+        const balance = Math.max(0, totalDebt - totalPaid);
+
+        totalReceivable += totalDebt;
+        totalCollected += totalPaid;
+
+        return {
+          id: c.id,
+          name: c.name,
+          phone: c.phone,
+          address: c.address,
+          orderCount: custOrders.length,
+          totalDebt,
+          totalPaid,
+          balance,
+          lastPaymentDate: custPayments[0]?.payment_date || null,
+          openOrders,
+        };
+      });
+
+    return {
+      summary: {
+        totalReceivable,
+        totalCollected,
+        totalBalance: Math.max(0, totalReceivable - totalCollected),
+        debtorCount: accounts.filter((a) => a.balance > 0).length,
+      },
+      accounts,
+      recentPayments: payments.slice(0, 30),
+    };
+  },
+
+  async createPayment(data: {
+    customer_id: number;
+    service_order_id?: number | null;
+    amount: number;
+    method: PaymentMethod;
+    note?: string;
+  }): Promise<PaymentRecord> {
+    const store = loadStore();
+    if (!store.payments) store.payments = [];
+    const orderId = data.service_order_id ? Number(data.service_order_id) : null;
+    const rec: PaymentRecord = {
+      id: (store.nextPaymentId = (store.nextPaymentId || 1) + 1),
+      customer_id: Number(data.customer_id),
+      service_order_id: orderId,
+      amount: Number(data.amount),
+      method: data.method,
+      note: (data.note || '').trim(),
+      payment_date: nowStr(),
+    };
+    store.payments.push(rec);
+
+    if (orderId) {
+      const idx = store.orders.findIndex((o) => o.id === orderId);
+      if (idx !== -1) {
+        const hydrated = hydrateOrder(store, store.orders[idx]);
+        const newPaid = Number(store.orders[idx].paid_amount || 0) + rec.amount;
+        store.orders[idx].paid_amount = newPaid;
+        store.orders[idx].payment_status = newPaid >= hydrated.grandTotal ? 'Ödendi' : 'Kısmi Ödeme';
+      }
+    }
+
+    saveStore(store);
+    return rec;
+  },
+
+  async deletePayment(id: number) {
+    const store = loadStore();
+    const p = (store.payments || []).find((x) => x.id === id);
+    if (p?.service_order_id) {
+      const idx = store.orders.findIndex((o) => o.id === p.service_order_id);
+      if (idx !== -1) {
+        const hydrated = hydrateOrder(store, store.orders[idx]);
+        const newPaid = Math.max(0, Number(store.orders[idx].paid_amount || 0) - Number(p.amount || 0));
+        store.orders[idx].paid_amount = newPaid;
+        store.orders[idx].payment_status =
+          newPaid <= 0 ? 'Ödenmedi' : newPaid >= hydrated.grandTotal ? 'Ödendi' : 'Kısmi Ödeme';
+      }
+    }
+    store.payments = (store.payments || []).filter((x) => x.id !== id);
     saveStore(store);
     return { ok: true };
   },

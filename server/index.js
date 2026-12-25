@@ -650,6 +650,142 @@ app.delete('/api/injector-tests/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+// --- CARI HESAPLAR & TAHSILAT ---
+app.get('/api/cari', (_req, res) => {
+  const customers = db.prepare('SELECT * FROM customers ORDER BY name ASC').all();
+  const orders = db.prepare('SELECT * FROM service_orders ORDER BY entry_date DESC').all();
+  const payments = db
+    .prepare(
+      `SELECT p.*, c.name AS customer_name, o.order_no
+       FROM payments p
+       JOIN customers c ON c.id = p.customer_id
+       LEFT JOIN service_orders o ON o.id = p.service_order_id
+       ORDER BY p.payment_date DESC, p.id DESC`
+    )
+    .all();
+
+  let totalReceivable = 0;
+  let totalCollected = 0;
+
+  const accounts = customers.map((c) => {
+    const custOrders = orders.filter((o) => o.customer_id === c.id);
+    const custPayments = payments.filter((p) => p.customer_id === c.id);
+
+    let totalDebt = 0;
+    let orderPaidSum = 0;
+    const openOrders = [];
+
+    for (const o of custOrders) {
+      const totals = computeOrderTotals(o.id);
+      totalDebt += totals.grandTotal;
+      orderPaidSum += Number(o.paid_amount || 0);
+      const remaining = Math.max(0, totals.grandTotal - Number(o.paid_amount || 0));
+      if (remaining > 0) {
+        openOrders.push({
+          id: o.id,
+          order_no: o.order_no,
+          grandTotal: totals.grandTotal,
+          paid_amount: Number(o.paid_amount || 0),
+          remaining,
+        });
+      }
+    }
+
+    // Include unlinked general payments in customer's totalPaid
+    const unlinkedPaid = custPayments
+      .filter((p) => !p.service_order_id)
+      .reduce((s, p) => s + Number(p.amount || 0), 0);
+
+    const totalPaid = orderPaidSum + unlinkedPaid;
+    const balance = Math.max(0, totalDebt - totalPaid);
+
+    totalReceivable += totalDebt;
+    totalCollected += totalPaid;
+
+    return {
+      id: c.id,
+      name: c.name,
+      phone: c.phone,
+      address: c.address,
+      orderCount: custOrders.length,
+      totalDebt,
+      totalPaid,
+      balance,
+      lastPaymentDate: custPayments[0]?.payment_date || null,
+      openOrders,
+    };
+  });
+
+  res.json({
+    summary: {
+      totalReceivable,
+      totalCollected,
+      totalBalance: Math.max(0, totalReceivable - totalCollected),
+      debtorCount: accounts.filter((a) => a.balance > 0).length,
+    },
+    accounts,
+    recentPayments: payments.slice(0, 30),
+  });
+});
+
+app.post('/api/payments', (req, res) => {
+  const { customer_id, service_order_id = null, amount, method = 'Nakit', note = '' } = req.body;
+  const numAmount = Number(amount || 0);
+  if (!customer_id || numAmount <= 0) {
+    return res.status(400).json({ error: 'Müşteri ve geçerli bir tutar zorunludur.' });
+  }
+
+  const orderId = service_order_id ? Number(service_order_id) : null;
+  const info = db
+    .prepare('INSERT INTO payments (customer_id, service_order_id, amount, method, note) VALUES (?, ?, ?, ?, ?)')
+    .run(Number(customer_id), orderId, numAmount, method, note.trim());
+
+  if (orderId) {
+    const order = db.prepare('SELECT * FROM service_orders WHERE id = ?').get(orderId);
+    if (order) {
+      const totals = computeOrderTotals(orderId);
+      const newPaid = Number(order.paid_amount || 0) + numAmount;
+      const newStatus = newPaid >= totals.grandTotal ? 'Ödendi' : 'Kısmi Ödeme';
+      db.prepare(
+        "UPDATE service_orders SET paid_amount = ?, payment_status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
+      ).run(newPaid, newStatus, orderId);
+    }
+  }
+
+  const created = db
+    .prepare(
+      `SELECT p.*, c.name AS customer_name, o.order_no
+       FROM payments p
+       JOIN customers c ON c.id = p.customer_id
+       LEFT JOIN service_orders o ON o.id = p.service_order_id
+       WHERE p.id = ?`
+    )
+    .get(info.lastInsertRowid);
+
+  res.status(201).json(created);
+});
+
+app.delete('/api/payments/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(id);
+  if (!payment) return res.status(404).json({ error: 'Tahsilat kaydı bulunamadı' });
+
+  if (payment.service_order_id) {
+    const order = db.prepare('SELECT * FROM service_orders WHERE id = ?').get(payment.service_order_id);
+    if (order) {
+      const totals = computeOrderTotals(order.id);
+      const newPaid = Math.max(0, Number(order.paid_amount || 0) - Number(payment.amount || 0));
+      const newStatus = newPaid <= 0 ? 'Ödenmedi' : newPaid >= totals.grandTotal ? 'Ödendi' : 'Kısmi Ödeme';
+      db.prepare(
+        "UPDATE service_orders SET paid_amount = ?, payment_status = ?, updated_at = datetime('now', 'localtime') WHERE id = ?"
+      ).run(newPaid, newStatus, order.id);
+    }
+  }
+
+  db.prepare('DELETE FROM payments WHERE id = ?').run(id);
+  res.json({ ok: true });
+});
+
 // Serve static build in production
 const distPath = path.join(__dirname, '..', 'dist');
 if (fs.existsSync(distPath)) {
