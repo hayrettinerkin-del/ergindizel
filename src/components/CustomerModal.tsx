@@ -4,9 +4,9 @@ import { api } from '../api';
 import { FUEL_SYSTEMS, type Customer } from '../types';
 import {
   DIESEL_BRANDS,
-  DIESEL_BRAND_MODELS,
   DIESEL_YEARS,
   DIESEL_ENGINES,
+  getDieselModelsForBrandAndYear,
 } from '../dieselCatalog';
 
 interface Props {
@@ -28,12 +28,14 @@ export function CustomerModal({ customer, onClose, onSaved }: Props) {
   const [plate, setPlate] = useState('');
   const [brand, setBrand] = useState(DIESEL_BRANDS[0]);
   const [customBrand, setCustomBrand] = useState('');
-  const [model, setModel] = useState(DIESEL_BRAND_MODELS[DIESEL_BRANDS[0]][0]);
-  const [customModel, setCustomModel] = useState('');
   const [year, setYear] = useState(DIESEL_YEARS[5]); // 2021
+  const [model, setModel] = useState(getDieselModelsForBrandAndYear(DIESEL_BRANDS[0], DIESEL_YEARS[5])[0]);
+  const [customModel, setCustomModel] = useState('');
   const [engineCode, setEngineCode] = useState(DIESEL_ENGINES[5]); // 2.0 EcoBlue / TDCi
   const [customEngine, setCustomEngine] = useState('');
   const [fuelSystem, setFuelSystem] = useState(FUEL_SYSTEMS[0]);
+
+  const availableModels = getDieselModelsForBrandAndYear(brand, year);
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -224,7 +226,7 @@ export function CustomerModal({ customer, onClose, onSaved }: Props) {
                       onChange={(e) => {
                         const nextBrand = e.target.value;
                         setBrand(nextBrand);
-                        const models = DIESEL_BRAND_MODELS[nextBrand] || ['Diğer'];
+                        const models = getDieselModelsForBrandAndYear(nextBrand, year);
                         setModel(models[0]);
                       }}
                       className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-[#68c93e]"
@@ -253,7 +255,7 @@ export function CustomerModal({ customer, onClose, onSaved }: Props) {
                       onChange={(e) => setModel(e.target.value)}
                       className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-[#68c93e]"
                     >
-                      {(DIESEL_BRAND_MODELS[brand] || ['Diğer']).map((m) => (
+                      {availableModels.map((m) => (
                         <option key={m} value={m}>
                           {m}
                         </option>
@@ -274,7 +276,12 @@ export function CustomerModal({ customer, onClose, onSaved }: Props) {
                     <label className="block text-xs text-slate-400 mb-1">Model Yılı</label>
                     <select
                       value={year}
-                      onChange={(e) => setYear(e.target.value)}
+                      onChange={(e) => {
+                        const nextYear = e.target.value;
+                        setYear(nextYear);
+                        const models = getDieselModelsForBrandAndYear(brand, nextYear);
+                        if (!models.includes(model)) setModel(models[0]);
+                      }}
                       className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white focus:outline-none focus:border-[#68c93e]"
                     >
                       {DIESEL_YEARS.map((y) => (
