@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -37,6 +37,8 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
   const [order, setOrder] = useState<ServiceOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const hydratedRef = useRef(false);
 
   // Editable order fields
   const [mileage, setMileage] = useState(0);
@@ -72,6 +74,7 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
 
   async function loadOrder() {
     setLoading(true);
+    hydratedRef.current = false;
     try {
       const data = await api.getOrder(orderId);
       setOrder(data);
@@ -83,6 +86,9 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
       setVatRate(data.vat_rate || 0);
       setPaymentStatus(data.payment_status);
       setPaidAmount(data.paid_amount || 0);
+      setTimeout(() => {
+        hydratedRef.current = true;
+      }, 50);
     } finally {
       setLoading(false);
     }
@@ -91,6 +97,31 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
   useEffect(() => {
     loadOrder();
   }, [orderId]);
+
+  useEffect(() => {
+    if (!hydratedRef.current || !order) return;
+    const timer = setTimeout(async () => {
+      setSaving(true);
+      try {
+        const updated = await api.updateOrder(order.id, {
+          mileage,
+          complaints,
+          diagnosis,
+          technician_notes: technicianNotes,
+          discount,
+          vat_rate: vatRate,
+          payment_status: paymentStatus,
+          paid_amount: paidAmount,
+        });
+        setOrder(updated);
+        setSavedNotice(true);
+        setTimeout(() => setSavedNotice(false), 1800);
+      } finally {
+        setSaving(false);
+      }
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [mileage, complaints, diagnosis, technicianNotes, discount, vatRate, paymentStatus, paidAmount]);
 
   async function handleStatusChange(newStatus: OrderStatus) {
     if (!order) return;
@@ -326,7 +357,7 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#68c93e] hover:bg-[#77d64d] text-sm font-semibold text-zinc-950 disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            {saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+            {saving ? 'Kaydediliyor...' : savedNotice ? '✓ Otomatik Kaydedildi' : 'Kaydet'}
           </button>
           <button
             onClick={handleDeleteOrder}
