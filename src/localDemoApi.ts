@@ -2,6 +2,7 @@ import type {
   Customer,
   CustomerDetail,
   DashboardData,
+  InjectorTest,
   OrderStatus,
   PaymentStatus,
   ReplacedPart,
@@ -10,7 +11,7 @@ import type {
   Vehicle,
 } from './types';
 
-const STORAGE_KEY = 'ergin_dizel_demo_db_v1';
+const STORAGE_KEY = 'ergin_dizel_demo_db_v2';
 
 interface DemoStore {
   nextCustomerId: number;
@@ -18,11 +19,13 @@ interface DemoStore {
   nextOrderId: number;
   nextOpId: number;
   nextPartId: number;
+  nextInjectorId: number;
   customers: Customer[];
   vehicles: Vehicle[];
-  orders: Omit<ServiceOrder, 'operations' | 'parts' | 'laborTotal' | 'partsTotal' | 'subtotal' | 'vatAmount' | 'grandTotal'>[];
+  orders: Omit<ServiceOrder, 'operations' | 'parts' | 'injectorTests' | 'laborTotal' | 'partsTotal' | 'subtotal' | 'vatAmount' | 'grandTotal'>[];
   operations: ServiceOperation[];
   parts: ReplacedPart[];
+  injectorTests: InjectorTest[];
 }
 
 function getInitialStore(): DemoStore {
@@ -32,6 +35,7 @@ function getInitialStore(): DemoStore {
     nextOrderId: 4,
     nextOpId: 6,
     nextPartId: 6,
+    nextInjectorId: 5,
     customers: [
       {
         id: 1,
@@ -175,6 +179,12 @@ function getInitialStore(): DemoStore {
       { id: 4, service_order_id: 2, part_name: 'Mazot Filtresi', part_code: 'PU 9003 z', brand: 'Mann-Filter', quantity: 1, unit_price: 1700, warranty_months: 6 },
       { id: 5, service_order_id: 3, part_name: 'Delphi Enjektör Memesi', part_code: 'L321PBC', brand: 'Delphi', quantity: 4, unit_price: 1650, warranty_months: 6 },
     ],
+    injectorTests: [
+      { id: 1, service_order_id: 1, cylinder_no: 1, ima_code: '8A2F4C10', full_load: '48.2 mm³', idle_value: '4.1 mm³', return_flow: '18 ml/dk', result: 'Normal' },
+      { id: 2, service_order_id: 1, cylinder_no: 2, ima_code: '7B1E9D22', full_load: '39.5 mm³', idle_value: '2.8 mm³', return_flow: '54 ml/dk', result: 'Değişti / Revize' },
+      { id: 3, service_order_id: 1, cylinder_no: 3, ima_code: '9C4D2A11', full_load: '41.0 mm³', idle_value: '3.0 mm³', return_flow: '49 ml/dk', result: 'Değişti / Revize' },
+      { id: 4, service_order_id: 1, cylinder_no: 4, ima_code: '6F3A8B05', full_load: '47.9 mm³', idle_value: '4.2 mm³', return_flow: '19 ml/dk', result: 'Normal' },
+    ],
   };
 }
 
@@ -203,6 +213,9 @@ function hydrateOrder(store: DemoStore, o: DemoStore['orders'][0]): ServiceOrder
   const vehicle = store.vehicles.find((v) => v.id === o.vehicle_id);
   const operations = store.operations.filter((op) => op.service_order_id === o.id);
   const parts = store.parts.filter((p) => p.service_order_id === o.id);
+  const injectorTests = (store.injectorTests || [])
+    .filter((t) => t.service_order_id === o.id)
+    .sort((a, b) => a.cylinder_no - b.cylinder_no);
   const laborTotal = operations.reduce((s, op) => s + Number(op.labor_cost || 0), 0);
   const partsTotal = parts.reduce((s, p) => s + Number(p.quantity || 0) * Number(p.unit_price || 0), 0);
   const subtotal = Math.max(0, laborTotal + partsTotal - Number(o.discount || 0));
@@ -224,6 +237,7 @@ function hydrateOrder(store: DemoStore, o: DemoStore['orders'][0]): ServiceOrder
     vin: vehicle?.vin,
     operations,
     parts,
+    injectorTests,
     laborTotal,
     partsTotal,
     subtotal,
@@ -540,6 +554,31 @@ export const demoApi = {
   async deletePart(id: number) {
     const store = loadStore();
     store.parts = store.parts.filter((p) => p.id !== id);
+    saveStore(store);
+    return { ok: true };
+  },
+
+  async addInjectorTest(orderId: number, data: Partial<InjectorTest>): Promise<InjectorTest> {
+    const store = loadStore();
+    if (!store.injectorTests) store.injectorTests = [];
+    const t: InjectorTest = {
+      id: (store.nextInjectorId = (store.nextInjectorId || 1) + 1),
+      service_order_id: orderId,
+      cylinder_no: Number(data.cylinder_no || 1),
+      ima_code: (data.ima_code || '').trim(),
+      full_load: (data.full_load || '').trim(),
+      idle_value: (data.idle_value || '').trim(),
+      return_flow: (data.return_flow || '').trim(),
+      result: data.result || 'Normal',
+    };
+    store.injectorTests.push(t);
+    saveStore(store);
+    return t;
+  },
+
+  async deleteInjectorTest(id: number) {
+    const store = loadStore();
+    store.injectorTests = (store.injectorTests || []).filter((t) => t.id !== id);
     saveStore(store);
     return { ok: true };
   },

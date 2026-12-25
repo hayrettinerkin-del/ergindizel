@@ -80,6 +80,17 @@ db.exec(`
     unit_price REAL DEFAULT 0,
     warranty_months INTEGER DEFAULT 6
   );
+
+  CREATE TABLE IF NOT EXISTS injector_tests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    service_order_id INTEGER NOT NULL REFERENCES service_orders(id) ON DELETE CASCADE,
+    cylinder_no INTEGER NOT NULL,
+    ima_code TEXT DEFAULT '',
+    full_load TEXT DEFAULT '',
+    idle_value TEXT DEFAULT '',
+    return_flow TEXT DEFAULT '',
+    result TEXT DEFAULT 'Normal'
+  );
 `);
 
 function seedInitialData() {
@@ -104,6 +115,10 @@ function seedInitialData() {
   `);
   const insertPart = db.prepare(`
     INSERT INTO replaced_parts (service_order_id, part_name, part_code, brand, quantity, unit_price, warranty_months)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insertInjectorTest = db.prepare(`
+    INSERT INTO injector_tests (service_order_id, cylinder_no, ima_code, full_load, idle_value, return_flow, result)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
 
@@ -148,6 +163,10 @@ function seedInitialData() {
   insertOp.run(o1, 'Enjektör Revizyon & Kodlama', '2 adet enjektör revizyonu ve ECU IMA kodlaması', 'Enjektör', 3500);
   insertPart.run(o1, 'Enjektör Kontrol Valfi', 'A2C59513556', 'VDO / Continental', 2, 2400, 6);
   insertPart.run(o1, 'Enjektör Pul & O-Ring Takımı', 'GK-9920', 'Orjinal', 4, 250, 6);
+  insertInjectorTest.run(o1, 1, '8A2F4C10', '48.2 mm³', '4.1 mm³', '18 ml/dk', 'Normal');
+  insertInjectorTest.run(o1, 2, '7B1E9D22', '39.5 mm³', '2.8 mm³', '54 ml/dk', 'Değişti / Revize');
+  insertInjectorTest.run(o1, 3, '9C4D2A11', '41.0 mm³', '3.0 mm³', '49 ml/dk', 'Değişti / Revize');
+  insertInjectorTest.run(o1, 4, '6F3A8B05', '47.9 mm³', '4.2 mm³', '19 ml/dk', 'Normal');
 
   const c2 = insertCustomer.run(
     'Mehmet Kaya',

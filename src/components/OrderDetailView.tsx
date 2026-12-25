@@ -10,12 +10,15 @@ import {
   Package,
   Phone,
   Car,
+  MessageCircle,
+  Gauge,
 } from 'lucide-react';
 import { api, formatDate, formatTRY } from '../api';
 import {
   ORDER_STATUSES,
   QUICK_OPERATIONS,
   QUICK_PARTS,
+  type InjectorResult,
   type OperationCategory,
   type OrderStatus,
   type PaymentStatus,
@@ -58,6 +61,14 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
   const [partQty, setPartQty] = useState('1');
   const [partPrice, setPartPrice] = useState('');
   const [partWarranty, setPartWarranty] = useState('6');
+
+  // New injector test form
+  const [injCyl, setInjCyl] = useState('1');
+  const [injIma, setInjIma] = useState('');
+  const [injFull, setInjFull] = useState('');
+  const [injIdle, setInjIdle] = useState('');
+  const [injReturn, setInjReturn] = useState('');
+  const [injResult, setInjResult] = useState<InjectorResult>('Normal');
 
   async function loadOrder() {
     setLoading(true);
@@ -163,6 +174,95 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
     await loadOrder();
   }
 
+  async function handleAddInjectorTest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!order) return;
+    await api.addInjectorTest(order.id, {
+      cylinder_no: Number(injCyl || 1),
+      ima_code: injIma,
+      full_load: injFull,
+      idle_value: injIdle,
+      return_flow: injReturn,
+      result: injResult,
+    });
+    setInjCyl(String(Math.min(6, Number(injCyl || 1) + 1)));
+    setInjIma('');
+    setInjFull('');
+    setInjIdle('');
+    setInjReturn('');
+    await loadOrder();
+  }
+
+  async function handleAdd4Cylinders() {
+    if (!order) return;
+    const existing = new Set((order.injectorTests || []).map((t) => t.cylinder_no));
+    for (let cyl = 1; cyl <= 4; cyl++) {
+      if (!existing.has(cyl)) {
+        await api.addInjectorTest(order.id, {
+          cylinder_no: cyl,
+          ima_code: '',
+          full_load: '-',
+          idle_value: '-',
+          return_flow: '-',
+          result: 'Normal',
+        });
+      }
+    }
+    await loadOrder();
+  }
+
+  async function handleDeleteInjectorTest(testId: number) {
+    await api.deleteInjectorTest(testId);
+    await loadOrder();
+  }
+
+  function handleWhatsApp() {
+    if (!order) return;
+    const digits = (order.customer_phone || '').replace(/\D/g, '');
+    const waPhone = digits.startsWith('90')
+      ? digits
+      : digits.startsWith('0')
+        ? `90${digits.slice(1)}`
+        : `90${digits}`;
+
+    const opsText =
+      order.operations.length > 0
+        ? order.operations.map((o) => `• ${o.title} (${formatTRY(o.labor_cost)})`).join('\n')
+        : '• İşlem kaydı henüz eklenmedi';
+    const partsText =
+      order.parts.length > 0
+        ? order.parts.map((p) => `• ${p.part_name} x${p.quantity} (${formatTRY(p.quantity * p.unit_price)})`).join('\n')
+        : '• Değişen parça yok';
+
+    const statusLine =
+      order.status === 'Teslime Hazır'
+        ? '✅ Aracınız *TESLİME HAZIRDIR*.'
+        : `📌 Güncel Durum: *${order.status}*`;
+
+    const msg = [
+      `Merhaba ${order.customer_name},`,
+      `*ERGİN DİZEL* servis bilgilendirmesi:`,
+      ``,
+      `🚗 Araç: *${order.plate}* (${order.brand} ${order.model})`,
+      `📋 İş Emri: *${order.order_no}*`,
+      statusLine,
+      ``,
+      `*Yapılan İşlemler:*`,
+      opsText,
+      ``,
+      `*Değişen Parçalar:*`,
+      partsText,
+      ``,
+      `💰 Genel Toplam: *${formatTRY(order.grandTotal)}*`,
+      remainingBalance > 0 ? `💳 Kalan Bakiye: *${formatTRY(remainingBalance)}*` : `✅ Ödeme tamamlandı.`,
+      ``,
+      `📍 Sultangazi Sanko Sanayi Sitesi, 17/A No:1`,
+      `📞 0532 698 47 20`,
+    ].join('\n');
+
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  }
+
   async function handleDeleteOrder() {
     if (!order) return;
     if (!window.confirm(`${order.order_no} numaralı servis kaydını silmek istediğinize emin misiniz?`)) return;
@@ -205,7 +305,14 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleWhatsApp}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white"
+          >
+            <MessageCircle className="w-4 h-4" />
+            WhatsApp ile Bildir
+          </button>
           <button
             onClick={() => window.print()}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-white"
@@ -594,6 +701,138 @@ export function OrderDetailView({ orderId, onBack, onOpenCustomer, onDeleted }: 
             onChange={(e) => setPartWarranty(e.target.value)}
             className="sm:col-span-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"
           />
+          <button
+            type="submit"
+            className="sm:col-span-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-[#68c93e] hover:bg-[#77d64d] text-zinc-950 text-xs font-semibold"
+          >
+            <Plus className="w-4 h-4" />
+            Ekle
+          </button>
+        </form>
+      </div>
+
+      {/* Injector Test & Calibration Table */}
+      <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-5 space-y-4 print:border-black print:bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Gauge className="w-4 h-4 text-[#68c93e] print:text-black" />
+            <h2 className="text-base font-semibold text-white print:text-black">
+              Enjektör Test &amp; Kalibrasyon Değerleri
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={handleAdd4Cylinders}
+            className="no-print px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-zinc-200 transition"
+          >
+            + 4 Silindir Şablonu Oluştur
+          </button>
+        </div>
+
+        {(order.injectorTests || []).length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-zinc-800 text-left text-xs text-zinc-400 print:border-black">
+                  <th className="py-2 pr-3">Silindir</th>
+                  <th className="py-2 pr-3">IMA / Seri Kodu</th>
+                  <th className="py-2 pr-3">Tam Yük</th>
+                  <th className="py-2 pr-3">Rölanti</th>
+                  <th className="py-2 pr-3">Geri Dönüş</th>
+                  <th className="py-2 pr-3">Sonuç</th>
+                  <th className="py-2 w-10 no-print"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/70 print:divide-slate-300">
+                {(order.injectorTests || []).map((t) => (
+                  <tr key={t.id}>
+                    <td className="py-2 pr-3 font-mono font-bold text-white print:text-black">
+                      #{t.cylinder_no}
+                    </td>
+                    <td className="py-2 pr-3 font-mono text-xs text-zinc-300 print:text-black">
+                      {t.ima_code || '-'}
+                    </td>
+                    <td className="py-2 pr-3 text-zinc-300 print:text-black">{t.full_load || '-'}</td>
+                    <td className="py-2 pr-3 text-zinc-300 print:text-black">{t.idle_value || '-'}</td>
+                    <td className="py-2 pr-3 text-zinc-300 print:text-black">{t.return_flow || '-'}</td>
+                    <td className="py-2 pr-3">
+                      <span
+                        className={`px-2 py-0.5 rounded text-xs font-medium print:bg-transparent print:text-black print:p-0 ${
+                          t.result === 'Normal'
+                            ? 'bg-[#68c93e]/15 text-[#7ee053]'
+                            : t.result === 'Değişti / Revize'
+                              ? 'bg-sky-500/15 text-sky-400'
+                              : 'bg-rose-500/15 text-rose-400'
+                        }`}
+                      >
+                        {t.result}
+                      </span>
+                    </td>
+                    <td className="py-2 text-right no-print">
+                      <button
+                        onClick={() => handleDeleteInjectorTest(t.id)}
+                        className="p-1 text-zinc-500 hover:text-rose-400"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-xs text-zinc-500 italic">Henüz enjektör test değeri girilmedi.</p>
+        )}
+
+        <form onSubmit={handleAddInjectorTest} className="no-print grid grid-cols-2 sm:grid-cols-12 gap-2 pt-2 border-t border-zinc-800">
+          <input
+            type="number"
+            min="1"
+            max="12"
+            placeholder="Silindir #"
+            value={injCyl}
+            onChange={(e) => setInjCyl(e.target.value)}
+            className="sm:col-span-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
+          />
+          <input
+            type="text"
+            placeholder="IMA / Seri Kodu"
+            value={injIma}
+            onChange={(e) => setInjIma(e.target.value)}
+            className="sm:col-span-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white font-mono"
+          />
+          <input
+            type="text"
+            placeholder="Tam Yük (mm³)"
+            value={injFull}
+            onChange={(e) => setInjFull(e.target.value)}
+            className="sm:col-span-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
+          />
+          <input
+            type="text"
+            placeholder="Rölanti (mm³)"
+            value={injIdle}
+            onChange={(e) => setInjIdle(e.target.value)}
+            className="sm:col-span-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
+          />
+          <input
+            type="text"
+            placeholder="Geri Dönüş (ml)"
+            value={injReturn}
+            onChange={(e) => setInjReturn(e.target.value)}
+            className="sm:col-span-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
+          />
+          <select
+            value={injResult}
+            onChange={(e) => setInjResult(e.target.value as InjectorResult)}
+            className="sm:col-span-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
+          >
+            <option value="Normal">Normal</option>
+            <option value="Zayıf">Zayıf</option>
+            <option value="Kaçak Var">Kaçak Var</option>
+            <option value="Değişti / Revize">Değişti / Revize</option>
+          </select>
           <button
             type="submit"
             className="sm:col-span-1 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-[#68c93e] hover:bg-[#77d64d] text-zinc-950 text-xs font-semibold"

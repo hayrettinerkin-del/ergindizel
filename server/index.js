@@ -44,11 +44,15 @@ function hydrateOrder(order) {
   const parts = db
     .prepare('SELECT * FROM replaced_parts WHERE service_order_id = ? ORDER BY id ASC')
     .all(order.id);
+  const injectorTests = db
+    .prepare('SELECT * FROM injector_tests WHERE service_order_id = ? ORDER BY cylinder_no ASC, id ASC')
+    .all(order.id);
   const totals = computeOrderTotals(order.id);
   return {
     ...order,
     operations,
     parts,
+    injectorTests,
     ...totals,
   };
 }
@@ -544,6 +548,42 @@ app.delete('/api/parts/:id', (req, res) => {
   const id = Number(req.params.id);
   const result = db.prepare('DELETE FROM replaced_parts WHERE id = ?').run(id);
   if (result.changes === 0) return res.status(404).json({ error: 'Parça bulunamadı' });
+  res.json({ ok: true });
+});
+
+// --- INJECTOR TESTS ---
+app.post('/api/orders/:id/injector-tests', (req, res) => {
+  const orderId = Number(req.params.id);
+  const {
+    cylinder_no = 1,
+    ima_code = '',
+    full_load = '',
+    idle_value = '',
+    return_flow = '',
+    result = 'Normal',
+  } = req.body;
+
+  const info = db
+    .prepare(
+      'INSERT INTO injector_tests (service_order_id, cylinder_no, ima_code, full_load, idle_value, return_flow, result) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    )
+    .run(
+      orderId,
+      Number(cylinder_no || 1),
+      ima_code.trim(),
+      full_load.trim(),
+      idle_value.trim(),
+      return_flow.trim(),
+      result
+    );
+
+  res.status(201).json(db.prepare('SELECT * FROM injector_tests WHERE id = ?').get(info.lastInsertRowid));
+});
+
+app.delete('/api/injector-tests/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const result = db.prepare('DELETE FROM injector_tests WHERE id = ?').run(id);
+  if (result.changes === 0) return res.status(404).json({ error: 'Test kaydı bulunamadı' });
   res.json({ ok: true });
 });
 

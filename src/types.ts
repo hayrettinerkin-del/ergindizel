@@ -62,6 +62,19 @@ export interface ReplacedPart {
   warranty_months: number;
 }
 
+export type InjectorResult = 'Normal' | 'Zayıf' | 'Kaçak Var' | 'Değişti / Revize';
+
+export interface InjectorTest {
+  id: number;
+  service_order_id: number;
+  cylinder_no: number;
+  ima_code: string;
+  full_load: string;
+  idle_value: string;
+  return_flow: string;
+  result: InjectorResult;
+}
+
 export interface ServiceOrder {
   id: number;
   order_no: string;
@@ -93,6 +106,7 @@ export interface ServiceOrder {
   vin?: string;
   operations: ServiceOperation[];
   parts: ReplacedPart[];
+  injectorTests?: InjectorTest[];
   laborTotal: number;
   partsTotal: number;
   subtotal: number;

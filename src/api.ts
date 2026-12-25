@@ -3,6 +3,7 @@ import type {
   Customer,
   CustomerDetail,
   DashboardData,
+  InjectorTest,
   ReplacedPart,
   ServiceOperation,
   ServiceOrder,
@@ -116,6 +117,14 @@ export const api = IS_STATIC_DEMO
         }),
       deletePart: (id: number) =>
         request<{ ok: boolean }>(`/api/parts/${id}`, { method: 'DELETE' }),
+
+      addInjectorTest: (orderId: number, data: Partial<InjectorTest>) =>
+        request<InjectorTest>(`/api/orders/${orderId}/injector-tests`, {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      deleteInjectorTest: (id: number) =>
+        request<{ ok: boolean }>(`/api/injector-tests/${id}`, { method: 'DELETE' }),
     };
 
 export function formatTRY(amount: number): string {
