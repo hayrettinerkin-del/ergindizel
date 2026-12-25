@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Lock, User, Eye, EyeOff, MapPin, Phone, ShieldCheck, Wrench } from 'lucide-react';
+import { Lock, User, Eye, EyeOff, MapPin, Phone, ShieldCheck, Wrench, ArrowLeft } from 'lucide-react';
 import { api, setAuthToken } from '../api';
 import type { AuthUser } from '../types';
 
 interface Props {
   onSuccess: (user: AuthUser) => void;
+  onBackToSite?: () => void;
 }
 
-export function LoginView({ onSuccess }: Props) {
+export function LoginView({ onSuccess, onBackToSite }: Props) {
   const [username, setUsername] = useState('ergindizel');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -94,6 +95,16 @@ export function LoginView({ onSuccess }: Props) {
 
           {/* Right: Login Form */}
           <div className="lg:col-span-6 p-8 sm:p-10 flex flex-col justify-center">
+            {onBackToSite && (
+              <button
+                type="button"
+                onClick={onBackToSite}
+                className="self-start mb-4 inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-[#68c93e] transition"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Web Sitesine Dön
+              </button>
+            )}
             <div className="mb-6">
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#68c93e] mb-1">
                 <Wrench className="w-3.5 h-3.5" />

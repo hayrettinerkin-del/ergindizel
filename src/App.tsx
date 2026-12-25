@@ -18,6 +18,7 @@ import {
   Menu,
   X,
   Wallet,
+  Globe,
 } from 'lucide-react';
 import { api, formatDate, formatTRY, getAuthToken, setAuthToken } from './api';
 import {
@@ -34,12 +35,14 @@ import { OrderDetailView } from './components/OrderDetailView';
 import { CustomerDetailView } from './components/CustomerDetailView';
 import { ReportsView } from './components/ReportsView';
 import { CariView } from './components/CariView';
+import { LandingPage } from './components/LandingPage';
 import { LoginView } from './components/LoginView';
 import { ChangePasswordModal } from './components/ChangePasswordModal';
 
 type Tab = 'dashboard' | 'orders' | 'customers' | 'cari' | 'reports';
 
 export default function App() {
+  const [mode, setMode] = useState<'public' | 'admin'>('public');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
@@ -109,6 +112,15 @@ export default function App() {
     setUser(null);
   }
 
+  if (mode === 'public') {
+    return (
+      <LandingPage
+        isLoggedIn={Boolean(user)}
+        onOpenAdmin={() => setMode('admin')}
+      />
+    );
+  }
+
   if (!authChecked) {
     return (
       <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center text-sm">
@@ -124,6 +136,7 @@ export default function App() {
           setUser(u);
           refreshAll();
         }}
+        onBackToSite={() => setMode('public')}
       />
     );
   }
@@ -291,6 +304,14 @@ export default function App() {
 
         {/* Bottom User & Workshop Info */}
         <div className="p-4 border-t border-zinc-800/80 space-y-3 bg-zinc-950/50">
+          <button
+            onClick={() => setMode('public')}
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 transition"
+          >
+            <Globe className="w-3.5 h-3.5 text-[#68c93e]" />
+            Web Sitesine Dön
+          </button>
+
           <div className="text-[11px] text-zinc-500 space-y-1">
             <p className="flex items-center gap-1.5 text-zinc-400">
               <MapPin className="w-3.5 h-3.5 text-[#68c93e] shrink-0" />
