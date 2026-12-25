@@ -1,3 +1,4 @@
+import { demoApi } from './localDemoApi';
 import type {
   Customer,
   CustomerDetail,
@@ -7,6 +8,8 @@ import type {
   ServiceOrder,
   Vehicle,
 } from './types';
+
+const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true';
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -20,98 +23,100 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   return res.json();
 }
 
-export const api = {
-  getDashboard: () => request<DashboardData>('/api/dashboard'),
+export const api = IS_STATIC_DEMO
+  ? demoApi
+  : {
+      getDashboard: () => request<DashboardData>('/api/dashboard'),
 
-  getCustomers: (q = '') =>
-    request<Customer[]>(`/api/customers${q ? `?q=${encodeURIComponent(q)}` : ''}`),
-  getCustomerDetail: (id: number) => request<CustomerDetail>(`/api/customers/${id}`),
-  createCustomer: (data: {
-    name: string;
-    phone: string;
-    email?: string;
-    tax_id?: string;
-    address?: string;
-    notes?: string;
-    vehicle?: {
-      plate: string;
-      brand: string;
-      model: string;
-      year?: string;
-      engine_code?: string;
-      fuel_system?: string;
-      vin?: string;
+      getCustomers: (q = '') =>
+        request<Customer[]>(`/api/customers${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+      getCustomerDetail: (id: number) => request<CustomerDetail>(`/api/customers/${id}`),
+      createCustomer: (data: {
+        name: string;
+        phone: string;
+        email?: string;
+        tax_id?: string;
+        address?: string;
+        notes?: string;
+        vehicle?: {
+          plate: string;
+          brand: string;
+          model: string;
+          year?: string;
+          engine_code?: string;
+          fuel_system?: string;
+          vin?: string;
+        };
+      }) =>
+        request<Customer>('/api/customers', {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      updateCustomer: (id: number, data: Partial<Customer>) =>
+        request<Customer>(`/api/customers/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(data),
+        }),
+      deleteCustomer: (id: number) =>
+        request<{ ok: boolean }>(`/api/customers/${id}`, { method: 'DELETE' }),
+
+      addVehicle: (customerId: number, data: Partial<Vehicle>) =>
+        request<Vehicle>(`/api/customers/${customerId}/vehicles`, {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      updateVehicle: (id: number, data: Partial<Vehicle>) =>
+        request<Vehicle>(`/api/vehicles/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(data),
+        }),
+      deleteVehicle: (id: number) =>
+        request<{ ok: boolean }>(`/api/vehicles/${id}`, { method: 'DELETE' }),
+
+      getOrders: (params?: { status?: string; q?: string }) => {
+        const sp = new URLSearchParams();
+        if (params?.status) sp.set('status', params.status);
+        if (params?.q) sp.set('q', params.q);
+        const qs = sp.toString();
+        return request<ServiceOrder[]>(`/api/orders${qs ? `?${qs}` : ''}`);
+      },
+      getOrder: (id: number) => request<ServiceOrder>(`/api/orders/${id}`),
+      createOrder: (data: {
+        customer_id: number;
+        vehicle_id: number;
+        mileage?: number;
+        complaints?: string;
+        diagnosis?: string;
+        status?: string;
+      }) =>
+        request<ServiceOrder>('/api/orders', {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      updateOrder: (id: number, data: Partial<ServiceOrder>) =>
+        request<ServiceOrder>(`/api/orders/${id}`, {
+          method: 'PUT',
+          body: JSON.stringify(data),
+        }),
+      deleteOrder: (id: number) =>
+        request<{ ok: boolean }>(`/api/orders/${id}`, { method: 'DELETE' }),
+
+      addOperation: (orderId: number, data: Partial<ServiceOperation>) =>
+        request<ServiceOperation>(`/api/orders/${orderId}/operations`, {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      deleteOperation: (id: number) =>
+        request<{ ok: boolean }>(`/api/operations/${id}`, { method: 'DELETE' }),
+
+      addPart: (orderId: number, data: Partial<ReplacedPart>) =>
+        request<ReplacedPart>(`/api/orders/${orderId}/parts`, {
+          method: 'POST',
+          body: JSON.stringify(data),
+        }),
+      deletePart: (id: number) =>
+        request<{ ok: boolean }>(`/api/parts/${id}`, { method: 'DELETE' }),
     };
-  }) =>
-    request<Customer>('/api/customers', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  updateCustomer: (id: number, data: Partial<Customer>) =>
-    request<Customer>(`/api/customers/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
-  deleteCustomer: (id: number) =>
-    request<{ ok: boolean }>(`/api/customers/${id}`, { method: 'DELETE' }),
-
-  addVehicle: (customerId: number, data: Partial<Vehicle>) =>
-    request<Vehicle>(`/api/customers/${customerId}/vehicles`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  updateVehicle: (id: number, data: Partial<Vehicle>) =>
-    request<Vehicle>(`/api/vehicles/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
-  deleteVehicle: (id: number) =>
-    request<{ ok: boolean }>(`/api/vehicles/${id}`, { method: 'DELETE' }),
-
-  getOrders: (params?: { status?: string; q?: string }) => {
-    const sp = new URLSearchParams();
-    if (params?.status) sp.set('status', params.status);
-    if (params?.q) sp.set('q', params.q);
-    const qs = sp.toString();
-    return request<ServiceOrder[]>(`/api/orders${qs ? `?${qs}` : ''}`);
-  },
-  getOrder: (id: number) => request<ServiceOrder>(`/api/orders/${id}`),
-  createOrder: (data: {
-    customer_id: number;
-    vehicle_id: number;
-    mileage?: number;
-    complaints?: string;
-    diagnosis?: string;
-    status?: string;
-  }) =>
-    request<ServiceOrder>('/api/orders', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  updateOrder: (id: number, data: Partial<ServiceOrder>) =>
-    request<ServiceOrder>(`/api/orders/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    }),
-  deleteOrder: (id: number) =>
-    request<{ ok: boolean }>(`/api/orders/${id}`, { method: 'DELETE' }),
-
-  addOperation: (orderId: number, data: Partial<ServiceOperation>) =>
-    request<ServiceOperation>(`/api/orders/${orderId}/operations`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  deleteOperation: (id: number) =>
-    request<{ ok: boolean }>(`/api/operations/${id}`, { method: 'DELETE' }),
-
-  addPart: (orderId: number, data: Partial<ReplacedPart>) =>
-    request<ReplacedPart>(`/api/orders/${orderId}/parts`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-  deletePart: (id: number) =>
-    request<{ ok: boolean }>(`/api/parts/${id}`, { method: 'DELETE' }),
-};
 
 export function formatTRY(amount: number): string {
   return new Intl.NumberFormat('tr-TR', {
