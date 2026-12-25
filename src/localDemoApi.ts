@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   Customer,
   CustomerDetail,
   DashboardData,
@@ -12,6 +13,7 @@ import type {
 } from './types';
 
 const STORAGE_KEY = 'ergin_dizel_demo_db_v2';
+const AUTH_PASS_KEY = 'ergin_dizel_demo_pass_v1';
 
 interface DemoStore {
   nextCustomerId: number;
@@ -247,6 +249,36 @@ function hydrateOrder(store: DemoStore, o: DemoStore['orders'][0]): ServiceOrder
 }
 
 export const demoApi = {
+  async login(username: string, password: string): Promise<{ token: string; user: AuthUser }> {
+    const savedPass = localStorage.getItem(AUTH_PASS_KEY) || 'ergin2026';
+    if (username.trim().toLowerCase() !== 'ergindizel' || password !== savedPass) {
+      throw new Error('Kullanıcı adı veya şifre hatalı.');
+    }
+    const token = 'demo-token-' + Date.now();
+    return {
+      token,
+      user: { id: 1, username: 'ergindizel', display_name: 'Nazif Ergin', role: 'Yönetici' },
+    };
+  },
+
+  async me(): Promise<{ user: AuthUser }> {
+    return {
+      user: { id: 1, username: 'ergindizel', display_name: 'Nazif Ergin', role: 'Yönetici' },
+    };
+  },
+
+  async logout() {
+    return { ok: true };
+  },
+
+  async changePassword(currentPassword: string, newPassword: string) {
+    const savedPass = localStorage.getItem(AUTH_PASS_KEY) || 'ergin2026';
+    if (currentPassword !== savedPass) throw new Error('Mevcut şifreniz hatalı.');
+    if (newPassword.length < 4) throw new Error('Yeni şifre en az 4 karakter olmalıdır.');
+    localStorage.setItem(AUTH_PASS_KEY, newPassword);
+    return { ok: true };
+  },
+
   async getDashboard(): Promise<DashboardData> {
     const store = loadStore();
     const hydrated = store.orders

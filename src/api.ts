@@ -1,5 +1,6 @@
 import { demoApi } from './localDemoApi';
 import type {
+  AuthUser,
   Customer,
   CustomerDetail,
   DashboardData,
@@ -11,13 +12,30 @@ import type {
 } from './types';
 
 const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true';
+const TOKEN_KEY = 'ergin_dizel_token';
+
+export function getAuthToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setAuthToken(token: string | null) {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  const token = getAuthToken();
   const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     ...options,
   });
   if (!res.ok) {
+    if (res.status === 401) {
+      setAuthToken(null);
+    }
     const err = await res.json().catch(() => ({ error: 'Sunucu hatası' }));
     throw new Error(err.error || `HTTP ${res.status}`);
   }
@@ -27,6 +45,19 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 export const api = IS_STATIC_DEMO
   ? demoApi
   : {
+      login: (username: string, password: string) =>
+        request<{ token: string; user: AuthUser }>('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username, password }),
+        }),
+      me: () => request<{ user: AuthUser }>('/api/auth/me'),
+      logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+      changePassword: (currentPassword: string, newPassword: string) =>
+        request<{ ok: boolean }>('/api/auth/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword, newPassword }),
+        }),
+
       getDashboard: () => request<DashboardData>('/api/dashboard'),
 
       getCustomers: (q = '') =>

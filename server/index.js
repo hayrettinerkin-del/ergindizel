@@ -1,9 +1,10 @@
 import express from 'express';
 import cors from 'cors';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import db from './db.js';
+import db, { hashPassword, verifyPassword } from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,6 +60,68 @@ function hydrateOrder(order) {
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'Ergin Dizel API' });
+});
+
+// --- AUTH ---
+app.post('/api/auth/login', (req, res) => {
+  const { username = '', password = '' } = req.body;
+  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username.trim().toLowerCase());
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    return res.status(401).json({ error: 'Kullanıcı adı veya şifre hatalı.' });
+  }
+  const token = crypto.randomBytes(32).toString('hex');
+  db.prepare('INSERT INTO auth_sessions (token, user_id) VALUES (?, ?)').run(token, user.id);
+  res.json({
+    token,
+    user: { id: user.id, username: user.username, display_name: user.display_name, role: user.role },
+  });
+});
+
+function requireAuth(req, res, next) {
+  const auth = req.headers.authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!token) return res.status(401).json({ error: 'Oturum açmanız gerekiyor.' });
+
+  const session = db
+    .prepare(
+      `SELECT u.id, u.username, u.display_name, u.role
+       FROM auth_sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token = ?`
+    )
+    .get(token);
+
+  if (!session) return res.status(401).json({ error: 'Oturum süresi doldu, tekrar giriş yapın.' });
+  req.user = session;
+  req.authToken = token;
+  next();
+}
+
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  res.json({ user: req.user });
+});
+
+app.post('/api/auth/logout', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM auth_sessions WHERE token = ?').run(req.authToken);
+  res.json({ ok: true });
+});
+
+app.post('/api/auth/change-password', requireAuth, (req, res) => {
+  const { currentPassword = '', newPassword = '' } = req.body;
+  if (newPassword.length < 4) {
+    return res.status(400).json({ error: 'Yeni şifre en az 4 karakter olmalıdır.' });
+  }
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (!user || !verifyPassword(currentPassword, user.password_hash)) {
+    return res.status(400).json({ error: 'Mevcut şifreniz hatalı.' });
+  }
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
+  res.json({ ok: true });
+});
+
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health' || req.path.startsWith('/auth/')) return next();
+  return requireAuth(req, res, next);
 });
 
 app.get('/api/dashboard', (_req, res) => {

@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -91,7 +92,48 @@ db.exec(`
     return_flow TEXT DEFAULT '',
     result TEXT DEFAULT 'Normal'
   );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'Yönetici',
+    password_hash TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
+
+  CREATE TABLE IF NOT EXISTS auth_sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT DEFAULT (datetime('now', 'localtime'))
+  );
 `);
+
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password, storedHash) {
+  const [salt, key] = String(storedHash).split(':');
+  if (!salt || !key) return false;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const keyBuf = Buffer.from(key, 'hex');
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+function seedUsers() {
+  const row = db.prepare('SELECT COUNT(*) AS count FROM users').get();
+  if (row && row.count > 0) return;
+  db.prepare('INSERT INTO users (username, display_name, role, password_hash) VALUES (?, ?, ?, ?)').run(
+    'ergindizel',
+    'Nazif Ergin',
+    'Yönetici',
+    hashPassword('ergin2026')
+  );
+}
 
 function seedInitialData() {
   const row = db.prepare('SELECT COUNT(*) AS count FROM customers').get();
@@ -252,5 +294,6 @@ function seedInitialData() {
 }
 
 seedInitialData();
+seedUsers();
 
 export default db;

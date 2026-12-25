@@ -13,10 +13,13 @@ import {
   ChevronRight,
   Gauge,
   BarChart3,
+  KeyRound,
+  LogOut,
 } from 'lucide-react';
-import { api, formatDate, formatTRY } from './api';
+import { api, formatDate, formatTRY, getAuthToken, setAuthToken } from './api';
 import {
   ORDER_STATUSES,
+  type AuthUser,
   type Customer,
   type DashboardData,
   type ServiceOrder,
@@ -27,10 +30,16 @@ import { NewOrderModal } from './components/NewOrderModal';
 import { OrderDetailView } from './components/OrderDetailView';
 import { CustomerDetailView } from './components/CustomerDetailView';
 import { ReportsView } from './components/ReportsView';
+import { LoginView } from './components/LoginView';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 
 type Tab = 'dashboard' | 'orders' | 'customers' | 'reports';
 
 export default function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
+
   const [tab, setTab] = useState<Tab>('dashboard');
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
@@ -62,16 +71,57 @@ export default function App() {
   }
 
   useEffect(() => {
-    refreshAll();
+    const token = getAuthToken();
+    if (!token) {
+      setAuthChecked(true);
+      return;
+    }
+    api
+      .me()
+      .then((res) => {
+        setUser(res.user);
+        refreshAll();
+      })
+      .catch(() => {
+        setAuthToken(null);
+      })
+      .finally(() => setAuthChecked(true));
   }, []);
 
   useEffect(() => {
+    if (!user) return;
     api.getOrders({ status: orderStatusFilter, q: orderSearch }).then(setOrders);
-  }, [orderStatusFilter, orderSearch]);
+  }, [orderStatusFilter, orderSearch, user]);
 
   useEffect(() => {
+    if (!user) return;
     api.getCustomers(customerSearch).then(setCustomers);
-  }, [customerSearch]);
+  }, [customerSearch, user]);
+
+  async function handleLogout() {
+    await api.logout().catch(() => {});
+    setAuthToken(null);
+    setUser(null);
+  }
+
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center text-sm">
+        Ergin Dizel yükleniyor...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <LoginView
+        onSuccess={(u) => {
+          setUser(u);
+          refreshAll();
+        }}
+      />
+    );
+  }
 
   function openOrder(id: number) {
     setSelectedCustomerId(null);
@@ -96,14 +146,14 @@ export default function App() {
       <header className="no-print sticky top-0 z-30 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-zinc-900 border-2 border-[#68c93e] flex items-center justify-center text-[#68c93e] font-black text-lg shadow-lg shadow-[#68c93e]/15">
+            <div className="w-11 h-11 rounded-xl bg-zinc-900 border-2 border-[#68c93e] flex items-center justify-center text-[#68c93e] font-black text-lg shadow-lg shadow-[#68c93e]/20">
               ED
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-lg font-extrabold tracking-wide text-[#68c93e]">ERGİN DİZEL</span>
-                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-[#68c93e]/15 text-[#7ee053] text-[11px] font-semibold border border-[#68c93e]/30">
-                  Servis &amp; Müşteri Takip
+                <span className="text-xl font-black tracking-wide text-[#68c93e]">ERGİN DİZEL</span>
+                <span className="hidden md:inline-flex px-2 py-0.5 rounded-md bg-[#68c93e]/15 text-[#7ee053] text-[11px] font-semibold border border-[#68c93e]/30">
+                  Dizel Pompa, Enjektör &amp; Turbo Servisi
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-400">
@@ -115,11 +165,12 @@ export default function App() {
                   <Phone className="w-3 h-3 text-[#68c93e]" />
                   0532 698 47 20
                 </span>
+                <span className="hidden lg:inline text-zinc-500">• 38 Yıllık Tecrübe</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setShowNewCustomer(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs sm:text-sm font-medium text-zinc-200 transition"
@@ -134,6 +185,23 @@ export default function App() {
               <Wrench className="w-4 h-4" />
               Yeni İş Emri
             </button>
+            <div className="hidden sm:flex items-center gap-1 pl-2 ml-1 border-l border-zinc-800">
+              <button
+                onClick={() => setShowChangePassword(true)}
+                title="Şifre Değiştir"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-[#68c93e]" />
+                <span className="hidden md:inline">{user.display_name}</span>
+              </button>
+              <button
+                onClick={handleLogout}
+                title="Çıkış Yap"
+                className="p-2 rounded-xl bg-zinc-900 hover:bg-rose-500/15 border border-zinc-800 hover:border-rose-500/30 text-zinc-400 hover:text-rose-400 transition"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -514,6 +582,10 @@ export default function App() {
             openOrder(created.id);
           }}
         />
+      )}
+
+      {showChangePassword && (
+        <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
       )}
     </div>
   );

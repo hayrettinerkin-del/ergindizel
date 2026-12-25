@@ -1,3 +1,10 @@
+export interface AuthUser {
+  id: number;
+  username: string;
+  display_name: string;
+  role: string;
+}
+
 export type OrderStatus =
   | 'Beklemede'
   | 'Test / Arıza Tespiti'
