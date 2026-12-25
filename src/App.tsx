@@ -15,6 +15,8 @@ import {
   BarChart3,
   KeyRound,
   LogOut,
+  Menu,
+  X,
 } from 'lucide-react';
 import { api, formatDate, formatTRY, getAuthToken, setAuthToken } from './api';
 import {
@@ -39,6 +41,7 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [tab, setTab] = useState<Tab>('dashboard');
   const [selectedOrderId, setSelectedOrderId] = useState<number | null>(null);
@@ -137,130 +140,191 @@ export default function App() {
     setSelectedOrderId(null);
     setSelectedCustomerId(null);
     setTab(next);
+    setMobileMenuOpen(false);
     refreshAll();
   }
 
+  const navItems: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard; badge?: number }> = [
+    { id: 'dashboard', label: 'Genel Bakış', icon: LayoutDashboard },
+    { id: 'orders', label: 'Servis İş Emirleri', icon: Wrench, badge: dashboard?.stats.activeOrders || undefined },
+    { id: 'customers', label: 'Müşteri Kartları', icon: Users, badge: dashboard?.stats.customerCount || undefined },
+    { id: 'reports', label: 'Raporlar & Garanti', icon: BarChart3 },
+  ];
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
-      {/* Top Navbar */}
-      <header className="no-print sticky top-0 z-30 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800/90">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-zinc-900 border-2 border-[#68c93e] flex items-center justify-center text-[#68c93e] font-black text-lg shadow-lg shadow-[#68c93e]/20">
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col lg:flex-row">
+      {/* Mobile Header */}
+      <header className="no-print lg:hidden sticky top-0 z-30 bg-zinc-950/95 backdrop-blur-md border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-zinc-900 border-2 border-[#68c93e] flex items-center justify-center text-[#68c93e] font-black text-sm">
+            ED
+          </div>
+          <div>
+            <span className="text-base font-black tracking-wide text-[#68c93e]">ERGİN DİZEL</span>
+            <p className="text-[10px] text-zinc-400">0532 698 47 20</p>
+          </div>
+        </div>
+        <button
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200"
+        >
+          {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
+      </header>
+
+      {/* Mobile Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          onClick={() => setMobileMenuOpen(false)}
+          className="no-print fixed inset-0 z-30 bg-black/60 lg:hidden"
+        />
+      )}
+
+      {/* Left Management Sidebar */}
+      <aside
+        className={`no-print fixed lg:sticky top-0 left-0 z-40 h-screen w-72 shrink-0 bg-zinc-900/95 backdrop-blur-md border-r border-zinc-800 flex flex-col justify-between transition-transform duration-200 ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div className="p-5 space-y-6 overflow-y-auto">
+          {/* Brand Logo */}
+          <div className="flex items-center gap-3 pb-4 border-b border-zinc-800/80">
+            <div className="w-11 h-11 rounded-xl bg-zinc-950 border-2 border-[#68c93e] flex items-center justify-center text-[#68c93e] font-black text-lg shadow-lg shadow-[#68c93e]/20 shrink-0">
               ED
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-black tracking-wide text-[#68c93e]">ERGİN DİZEL</span>
-                <span className="hidden md:inline-flex px-2 py-0.5 rounded-md bg-[#68c93e]/15 text-[#7ee053] text-[11px] font-semibold border border-[#68c93e]/30">
-                  Dizel Pompa, Enjektör &amp; Turbo Servisi
-                </span>
+            <div className="min-w-0">
+              <div className="text-lg font-black tracking-wide text-[#68c93e] leading-tight">
+                ERGİN DİZEL
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-zinc-400">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3 h-3 text-[#68c93e]" />
-                  Sultangazi Sanko Sanayi Sitesi, 17/A No:1
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Phone className="w-3 h-3 text-[#68c93e]" />
-                  0532 698 47 20
-                </span>
-                <span className="hidden lg:inline text-zinc-500">• 38 Yıllık Tecrübe</span>
-              </div>
+              <p className="text-[11px] text-zinc-400 truncate">
+                Pompa, Enjektör &amp; Turbo
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Quick Actions */}
+          <div className="space-y-2">
             <button
-              onClick={() => setShowNewCustomer(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs sm:text-sm font-medium text-zinc-200 transition"
-            >
-              <Plus className="w-4 h-4 text-[#68c93e]" />
-              Yeni Müşteri
-            </button>
-            <button
-              onClick={() => setNewOrderModal({ open: true })}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#68c93e] hover:bg-[#77d64d] text-xs sm:text-sm font-semibold text-zinc-950 shadow-lg shadow-[#68c93e]/20 transition"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setNewOrderModal({ open: true });
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#68c93e] hover:bg-[#77d64d] text-sm font-bold text-zinc-950 shadow-lg shadow-[#68c93e]/15 transition"
             >
               <Wrench className="w-4 h-4" />
-              Yeni İş Emri
+              Yeni İş Emri Aç
             </button>
-            <div className="hidden sm:flex items-center gap-1 pl-2 ml-1 border-l border-zinc-800">
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setShowNewCustomer(true);
+              }}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 transition"
+            >
+              <Plus className="w-4 h-4 text-[#68c93e]" />
+              Yeni Müşteri Kartı
+            </button>
+          </div>
+
+          {/* Navigation Menu */}
+          <div>
+            <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Yönetim Paneli
+            </p>
+            <nav className="space-y-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  (item.id === 'dashboard' && tab === 'dashboard' && !selectedOrderId && !selectedCustomerId) ||
+                  (item.id === 'orders' && ((tab === 'orders' && !selectedCustomerId) || Boolean(selectedOrderId))) ||
+                  (item.id === 'customers' && ((tab === 'customers' && !selectedOrderId) || Boolean(selectedCustomerId))) ||
+                  (item.id === 'reports' && tab === 'reports' && !selectedOrderId && !selectedCustomerId);
+
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => switchTab(item.id)}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition ${
+                      isActive
+                        ? 'bg-[#68c93e]/15 text-[#7ee053] border border-[#68c93e]/30'
+                        : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 border border-transparent'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-[#68c93e]' : 'text-zinc-500'}`} />
+                      {item.label}
+                    </span>
+                    {item.badge !== undefined && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          isActive ? 'bg-[#68c93e] text-zinc-950' : 'bg-zinc-800 text-zinc-300'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Live Workshop Mini Summary */}
+          <div className="p-3.5 rounded-2xl bg-zinc-950/70 border border-zinc-800/80 space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              Atölye Özeti
+            </p>
+            <div className="flex justify-between text-xs">
+              <span className="text-zinc-400">Teslime Hazır</span>
+              <span className="font-bold text-[#68c93e]">{dashboard?.stats.readyOrders ?? 0} Araç</span>
+            </div>
+            <div className="flex justify-between text-xs">
+              <span className="text-zinc-400">Açık Bakiye</span>
+              <span className="font-bold text-rose-400">{formatTRY(dashboard?.stats.totalPendingPayment ?? 0)}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom User & Workshop Info */}
+        <div className="p-4 border-t border-zinc-800/80 space-y-3 bg-zinc-950/50">
+          <div className="text-[11px] text-zinc-500 space-y-1">
+            <p className="flex items-center gap-1.5 text-zinc-400">
+              <MapPin className="w-3.5 h-3.5 text-[#68c93e] shrink-0" />
+              Sultangazi Sanko Sanayi, 17/A No:1
+            </p>
+            <p className="flex items-center gap-1.5 text-zinc-400">
+              <Phone className="w-3.5 h-3.5 text-[#68c93e] shrink-0" />
+              0532 698 47 20
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white truncate">{user.display_name}</p>
+              <p className="text-[11px] text-zinc-500">{user.role}</p>
+            </div>
+            <div className="flex items-center gap-1">
               <button
                 onClick={() => setShowChangePassword(true)}
                 title="Şifre Değiştir"
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300"
+                className="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300"
               >
                 <KeyRound className="w-3.5 h-3.5 text-[#68c93e]" />
-                <span className="hidden md:inline">{user.display_name}</span>
               </button>
               <button
                 onClick={handleLogout}
                 title="Çıkış Yap"
-                className="p-2 rounded-xl bg-zinc-900 hover:bg-rose-500/15 border border-zinc-800 hover:border-rose-500/30 text-zinc-400 hover:text-rose-400 transition"
+                className="p-2 rounded-lg bg-zinc-900 hover:bg-rose-500/15 border border-zinc-800 hover:border-rose-500/30 text-zinc-400 hover:text-rose-400 transition"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
         </div>
-
-        {/* Navigation Tabs */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 border-t border-zinc-900">
-          <button
-            onClick={() => switchTab('dashboard')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition ${
-              tab === 'dashboard' && !selectedOrderId && !selectedCustomerId
-                ? 'border-[#68c93e] text-[#68c93e]'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <LayoutDashboard className="w-4 h-4" />
-            Genel Bakış
-          </button>
-          <button
-            onClick={() => switchTab('orders')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition ${
-              (tab === 'orders' && !selectedCustomerId) || selectedOrderId
-                ? 'border-[#68c93e] text-[#68c93e]'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Wrench className="w-4 h-4" />
-            Servis İş Emirleri
-            {dashboard?.stats.activeOrders ? (
-              <span className="px-1.5 py-0.5 rounded-full bg-[#68c93e]/20 text-[#7ee053] text-[11px]">
-                {dashboard.stats.activeOrders}
-              </span>
-            ) : null}
-          </button>
-          <button
-            onClick={() => switchTab('customers')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition ${
-              (tab === 'customers' && !selectedOrderId) || selectedCustomerId
-                ? 'border-[#68c93e] text-[#68c93e]'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            Müşteri Kartları
-          </button>
-          <button
-            onClick={() => switchTab('reports')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 transition ${
-              tab === 'reports' && !selectedOrderId && !selectedCustomerId
-                ? 'border-[#68c93e] text-[#68c93e]'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            Raporlar &amp; Garanti
-          </button>
-        </div>
-      </header>
+      </aside>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6">
         {selectedOrderId ? (
           <OrderDetailView
             orderId={selectedOrderId}
